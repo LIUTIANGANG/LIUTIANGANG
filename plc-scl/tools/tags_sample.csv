@@ -1,0 +1,28 @@
+名称,数据类型,地址,注释
+Start_Btn,Bool,%I0.0,启动按钮 SB1
+Stop_Btn,Bool,%I0.1,停止按钮 SB2
+Motor1_FB,Bool,%I0.2,接触器 KM1 运行反馈
+Motor1_Fault,Bool,%I0.3,热继 KH1 故障
+Reset_Btn,Bool,%I0.4,故障复位
+Ack_Btn,Bool,%I1.0,报警确认
+Alarm_Reset,Bool,%I1.1,报警复位
+Motor1_Cmd,Bool,%Q0.0,接触器 KM1 输出
+Motor1_Run,Bool,%M10.0,电机1 运行中
+Motor1_Err,Bool,%M10.1,电机1 故障锁存
+Motor1_Code,Int,%MW12,电机1 故障码
+Motor1_RunSec,DInt,%MD14,电机1 累计运行秒
+Motor1_State,Int,%MW18,电机1 状态码
+AI1_Value,Real,%MD100,AI1 工程量（MPa）
+AI1_Valid,Bool,%M20.0,AI1 数据有效
+AI1_Fault,Bool,%M20.1,AI1 通道故障
+MB_Enable,Bool,%M30.0,Modbus 轮询使能
+MB_Reset,Bool,%M30.1,Modbus 复位
+MB_PortReady,Bool,%M31.0,端口初始化完成
+MB_Fault,Bool,%M31.1,Modbus 通信故障
+MB_ErrCnt,Int,%MW32,Modbus 累计错误次数
+Alarm_Active,Bool,%M40.0,存在活动报警
+Alarm_Unacked,Bool,%M40.1,存在未确认报警
+Alarm_Count,Int,%MW42,活动报警数量
+Alarm_FirstOut,Int,%MW44,首出报警编号
+Auto_Status,Word,%MW50,自动流程状态字
+Manual_Speed,Real,%MD60,手动速度设定

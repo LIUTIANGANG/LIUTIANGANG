@@ -1,0 +1,12 @@
+名称,数据类型,地址,注释
+# 地址全部留空，由脚本自动分配（Bool 按位拍，其余按字节对齐）
+Line1_Run,Bool,,1号线运行指示
+Line1_Fault,Bool,,1号线故障指示
+Line1_Start,Bool,,1号线启动按钮
+Line1_Stop,Bool,,1号线停止按钮
+Line1_Speed,Real,,1号线速度设定
+Line1_Count,Int,,1号线产量计数
+Line1_Total,DInt,,1号线累计产量
+Line1_Status,Word,,1号线状态字
+Line2_Run,Bool,,2号线运行指示
+Line2_Fault,Bool,,2号线故障指示

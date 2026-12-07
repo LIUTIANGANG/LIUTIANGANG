@@ -1,0 +1,79 @@
+FUNCTION_BLOCK "FB_Motor"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT
+      Start        : Bool;              // 启动（按钮或上位指令）
+      Stop         : Bool;              // 停止，优先级最高
+      Feedback     : Bool;              // 运行反馈（接触器辅助触点/K10）
+      Fault        : Bool;              // 外部故障，TRUE = 故障
+      Reset        : Bool;              // 故障复位
+      FeedbackTime : Time := T#3S;      // 反馈监视时间
+   END_VAR
+   VAR_OUTPUT
+      Cmd        : Bool;
+      Running    : Bool;
+      FaultOut   : Bool;
+      FaultCode  : Int;
+      RunSeconds : DInt;
+      State      : Int;
+   END_VAR
+   VAR
+      MemRun      : Bool;
+      FaultMem    : Bool;
+      FeedbackTON : TON_TIME;
+   END_VAR
+
+BEGIN
+	// 1) 故障锁存：外部故障一旦出现即保持
+	IF #Fault THEN
+	    #FaultMem := TRUE;
+	    IF #FaultCode = 0 THEN
+	        #FaultCode := 2;
+	    END_IF;
+	END_IF;
+	
+	// 2) 复位：必须故障源已消失才允许清除
+	IF #Reset AND NOT #Fault THEN
+	    #FaultMem  := FALSE;
+	    #FaultCode := 0;
+	END_IF;
+	
+	// 3) 启停记忆，Stop 优先
+	IF #Stop OR #FaultMem THEN
+	    #MemRun := FALSE;
+	ELSIF #Start THEN
+	    #MemRun := TRUE;
+	END_IF;
+	
+	#Cmd := #MemRun AND NOT #FaultMem;
+	
+	// 4) 启动后反馈监视（超时即报 1 号故障并停机）
+	#FeedbackTON(IN := #Cmd AND NOT #Feedback,
+	              PT := #FeedbackTime);
+	
+	IF #FeedbackTON.Q THEN
+	    #FaultMem  := TRUE;
+	    #FaultCode := 1;
+	END_IF;
+	
+	// 5) 状态机输出
+	#Running := #Cmd AND #Feedback AND NOT #FaultMem;
+	
+	IF #Running THEN
+	    #State := 2;
+	ELSIF #FaultMem THEN
+	    #State := 3;
+	ELSIF #MemRun THEN
+	    #State := 1;
+	ELSE
+	    #State := 0;
+	END_IF;
+	
+	// 6) 运行计时：本 FB 应放在 1s 循环中断 OB 中调用
+	IF #Running THEN
+	    #RunSeconds := #RunSeconds + 1;
+	END_IF;
+	
+	#FaultOut := #FaultMem;
+
+END_FUNCTION_BLOCK

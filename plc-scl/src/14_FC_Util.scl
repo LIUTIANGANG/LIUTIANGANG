@@ -1,0 +1,35 @@
+FUNCTION "FC_WordToBits" : Void
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT
+      InWord : Word;
+   END_VAR
+   VAR_OUTPUT
+      Bits   : Array[1..16] of Bool;    // Bits[1] 对应最低位 b0
+   END_VAR
+   VAR_TEMP
+      i : Int;
+   END_VAR
+
+BEGIN
+	FOR #i := 1 TO 16 DO
+	    #Bits[#i] := (#InWord AND SHL(IN := WORD#16#0001, N := (#i - 1))) <> WORD#0;
+	END_FOR;
+END_FUNCTION
+
+
+FUNCTION "FC_WordToInt" : Int
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT
+      InWord : Word;
+   END_VAR
+
+BEGIN
+	// 有符号解释（16 位补码），用于从站以 Word 送来的温度等负值
+	IF (InWord AND WORD#16#8000) <> WORD#0 THEN
+	    "FC_WordToInt" := WORD_TO_INT(#InWord);
+	ELSE
+	    "FC_WordToInt" := WORD_TO_INT(#InWord);
+	END_IF;
+END_FUNCTION

@@ -1,0 +1,54 @@
+TYPE "UDT_Motor"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   STRUCT
+      Cmd        : Bool;   // 输出指令
+      Running    : Bool;   // 运行中（有反馈）
+      Fault      : Bool;   // 故障锁存
+      FaultCode  : Int;    // 0=正常 1=无反馈 2=外部故障
+      RunSeconds : DInt;   // 累计运行秒
+      State      : Int;    // 0=停止 1=启动中 2=运行 3=故障
+   END_STRUCT;
+END_TYPE
+
+
+TYPE "UDT_AnalogIn"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   STRUCT
+      Raw        : Int;    // 原始值
+      EngValue   : Real;   // 工程量
+      Valid      : Bool;
+      Fault      : Bool;
+      FaultCode  : Int;    // 1=断线/超量程 2=量程配置错误
+      EngMin     : Real;
+      EngMax     : Real;
+   END_STRUCT;
+END_TYPE
+
+
+TYPE "UDT_MB_Job"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   STRUCT
+      Enable    : Bool;    // TRUE = 参与轮询
+      SlaveAddr : Int;     // 从站地址 1..247
+      Mode      : Int;     // 0=读保持寄存器 1=写单个 16=写多个
+      DataAddr  : DWord;   // 起始地址，例 40001
+      DataLen   : Int;     // 字数（≤32）
+      OK        : Bool;    // 最近一次成功
+      Error     : Bool;    // 最近一次失败
+   END_STRUCT;
+END_TYPE
+
+
+TYPE "UDT_Alarm"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   STRUCT
+      Active    : Bool;    // 报警存在
+      Ack       : Bool;    // 已确认
+      Count     : DInt;    // 动作次数
+      TimeStamp : DTL;     // 最近一次动作时刻
+   END_STRUCT;
+END_TYPE

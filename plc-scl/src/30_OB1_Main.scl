@@ -1,0 +1,58 @@
+ORGANIZATION_BLOCK "OB1_Main"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_TEMP
+      Bits  : Array[1..16] of Bool;
+      nowDT : DTL;
+   END_VAR
+
+BEGIN
+	// ===== 0) 首次扫描：%M0.1 为“已运行过”标志 =====
+	IF NOT %M0.1 THEN
+	    %M0.1 := TRUE;
+	END_IF;
+	
+	// ===== 1) 电机 M1 =====
+	// %I0.0 启动  %I0.1 停止  %I0.2 运行反馈  %I0.3 故障  %I0.4 复位
+	"DB_Motor1"(Start        := %I0.0,
+	             Stop         := %I0.1,
+	             Feedback     := %I0.2,
+	             Fault        := %I0.3,
+	             Reset        := %I0.4,
+	             Cmd          => %Q0.0,
+	             Running      => %M10.0,
+	             FaultOut     => %M10.1,
+	             FaultCode    => %MW12,
+	             RunSeconds   => %MD14,
+	             State        => %MW18);
+	
+	// ===== 2) 模拟量 AI1：4~20mA → 0~25 MPa =====
+	"DB_AI1"(Raw       := %IW64,
+	          EngMin    := 0.0,
+	          EngMax    := 25.0,
+	          EngValue  => %MD100,
+	          Valid     => %M20.0,
+	          Fault     => %M20.1,
+	          FaultCode => %MW22);
+	
+	// ===== 3) Modbus RTU 轮询 =====
+	"DB_MB"(Enable     := %M30.0,
+	         Reset      := %M30.1,
+	         PortReady  => %M31.0,
+	         Fault      => %M31.1,
+	         ErrorCount => %MW32);
+	
+	// ===== 4) 报警 =====
+	"FC_WordToBits"(InWord := %IW70,
+	                Bits   => #Bits);
+	
+	"DB_Alarm"(Bits    := #Bits,
+	            AckAll  := %I1.0,
+	            Reset   := %I1.1,
+	            NowTime := #nowDT,
+	            AnyActive  => %M40.0,
+	            Unacked    => %M40.1,
+	            ActiveCount=> %MW42,
+	            FirstOutNo => %MW44);
+
+END_ORGANIZATION_BLOCK

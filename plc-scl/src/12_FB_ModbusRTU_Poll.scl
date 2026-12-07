@@ -1,0 +1,141 @@
+FUNCTION_BLOCK "FB_ModbusRTU_Poll"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT
+      Enable       : Bool;                  // 轮询使能，首次使能时初始化端口
+      Reset        : Bool;                  // 复位错误与调度状态
+      HwPortId     : Int  := 269;           // RS485 接口硬件标识符
+      Baud         : DWord := 19200;        // 1200/2400/4800/9600/19200/38400/57600/76800/115200
+      Parity       : Int  := 2;             // 0=无 1=奇 2=偶
+      FlowCtrl     : Int  := 0;             // 0=无
+      ResponseTime : Time := T#1S;          // 从站响应超时
+      CycleTime    : Time := T#100MS;       // 一轮之后的周期间隔
+   END_VAR
+   VAR_OUTPUT
+      PortReady  : Bool;
+      Fault      : Bool;
+      FaultCode  : DWord;
+      ErrorCount : Int;
+      LastStatus : DWord;
+      ActiveJob  : Int;
+      Busy       : Bool;
+   END_VAR
+   VAR
+      Jobs       : Array[1..8] of "UDT_MB_Job";              // 作业表，实例 DB 中直接编辑
+      Buffer     : Array[1..8] of Array[1..32] of Word;      // 每个作业最大 32 个字
+      InstLoad   : MB_COMM_LOAD;
+      InstMaster : MB_MASTER;
+      LoadDone   : Bool;
+      LoadError  : Bool;
+      LoadStatus : DWord;
+      ReqPulse   : Bool;
+      JobDone    : Bool;
+      JobError   : Bool;
+      JobStatus  : DWord;
+      Step       : Int;
+      JobIdx     : Int;
+      CycleTimer : TON_TIME;
+   END_VAR
+
+BEGIN
+	// ---------- 0) 复位 ----------
+	IF #Reset THEN
+	    #PortReady  := FALSE;
+	    #Fault      := FALSE;
+	    #FaultCode  := 0;
+	    #ErrorCount := 0;
+	    #Step       := 0;
+	    #JobIdx     := 1;
+	END_IF;
+	
+	// ---------- 1) 端口初始化（只做一次） ----------
+	#InstLoad(REQ       := #Enable AND NOT #PortReady,
+	          PORT      := #HwPortId,
+	          BAUD      := #Baud,
+	          PARITY    := #Parity,
+	          FLOW_CTRL := #FlowCtrl,
+	          RESP_TO   := #ResponseTime,
+	          MB_DB     := #InstMaster,
+	          DONE      => #LoadDone,
+	          ERROR     => #LoadError,
+	          STATUS    => #LoadStatus);
+	
+	IF #LoadError THEN
+	    #Fault     := TRUE;
+	    #FaultCode := #LoadStatus;
+	END_IF;
+	
+	IF #LoadDone THEN
+	    #PortReady := TRUE;
+	    #Fault     := FALSE;
+	    #FaultCode := 0;
+	END_IF;
+	
+	// ---------- 2) 作业索引保护 ----------
+	IF #JobIdx < 1 OR #JobIdx > 8 THEN
+	    #JobIdx := 1;
+	END_IF;
+	
+	// ---------- 3) 单次请求（REQ 为单扫描脉冲） ----------
+	#InstMaster(REQ       := #ReqPulse,
+	            MB_ADDR   := #Jobs[#JobIdx].SlaveAddr,
+	            MODE      := #Jobs[#JobIdx].Mode,
+	            DATA_ADDR := #Jobs[#JobIdx].DataAddr,
+	            DATA_LEN  := #Jobs[#JobIdx].DataLen,
+	            DATA_PTR  := #Buffer[#JobIdx],
+	            DONE      => #JobDone,
+	            ERROR     => #JobError,
+	            STATUS    => #JobStatus);
+	
+	// ---------- 4) 周期定时器（自复位，产生固定间隔） ----------
+	#CycleTimer(IN := NOT #CycleTimer.Q, PT := #CycleTime);
+	
+	#ReqPulse := FALSE;
+	#Busy     := #PortReady AND (#Step > 0);
+	#ActiveJob := #JobIdx;
+	
+	// ---------- 5) 作业调度状态机 ----------
+	CASE #Step OF
+	    0:  // 等待端口就绪
+	        IF #PortReady AND #Enable THEN
+	            #JobIdx := 1;
+	            #Step   := 10;
+	        END_IF;
+	
+	    10: // 找下一个参与轮询的作业
+	        IF #JobIdx > 8 THEN
+	            #JobIdx := 1;
+	            #Step   := 30;                 // 一轮结束
+	        ELSIF #Jobs[#JobIdx].Enable THEN
+	            #ReqPulse := TRUE;             // 本扫描发出请求
+	            #Step     := 20;
+	        ELSE
+	            #JobIdx := #JobIdx + 1;
+	        END_IF;
+	
+	    20: // 等待本次读写完成
+	        IF #JobDone OR #JobError THEN
+	            IF #JobError THEN
+	                #ErrorCount := #ErrorCount + 1;
+	                #LastStatus := #JobStatus;
+	                #Jobs[#JobIdx].Error := TRUE;
+	                #Jobs[#JobIdx].OK    := FALSE;
+	            ELSE
+	                #Jobs[#JobIdx].OK    := TRUE;
+	                #Jobs[#JobIdx].Error := FALSE;
+	            END_IF;
+	            #JobIdx := #JobIdx + 1;
+	            #Step   := 10;
+	        END_IF;
+	
+	    30: // 周期间隔
+	        IF #CycleTimer.Q THEN
+	            #JobIdx := 1;
+	            #Step   := 10;
+	        END_IF;
+	
+	    ELSE
+	        #Step := 0;
+	END_CASE;
+
+END_FUNCTION_BLOCK

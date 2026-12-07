@@ -1,0 +1,72 @@
+FUNCTION_BLOCK "FB_Alarm"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT
+      Bits    : Array[1..16] of Bool;   // 原始报警位，TRUE = 报警存在
+      AckAll  : Bool;                   // 全部确认
+      Reset   : Bool;                   // 清空报警表
+      NowTime : DTL;                    // 当前时间，如 RD_SYS_T 的输出
+   END_VAR
+   VAR_OUTPUT
+      AnyActive   : Bool;
+      Unacked     : Bool;
+      ActiveCount : Int;
+      FirstOutNo  : Int;                // 首出报警编号，0 = 无
+      List        : Array[1..16] of "UDT_Alarm";
+   END_VAR
+   VAR
+      i : Int;
+   END_VAR
+
+BEGIN
+	// 清表
+	IF #Reset THEN
+	    FOR #i := 1 TO 16 DO
+	        #List[#i].Active    := FALSE;
+	        #List[#i].Ack       := FALSE;
+	        #List[#i].Count     := 0;
+	        #List[#i].TimeStamp := #NowTime;
+	    END_FOR;
+	END_IF;
+	
+	#ActiveCount := 0;
+	#FirstOutNo  := 0;
+	
+	FOR #i := 1 TO 16 DO
+	    // 上升沿：新报警，记录时刻与次数
+	    IF #Bits[#i] AND NOT #List[#i].Active THEN
+	        #List[#i].Active    := TRUE;
+	        #List[#i].Ack       := FALSE;
+	        #List[#i].TimeStamp := #NowTime;
+	        #List[#i].Count     := #List[#i].Count + 1;
+	    END_IF;
+	
+	    // 报警消失
+	    IF NOT #Bits[#i] THEN
+	        #List[#i].Active := FALSE;
+	    END_IF;
+	
+	    // 确认
+	    IF #AckAll AND #List[#i].Active THEN
+	        #List[#i].Ack := TRUE;
+	    END_IF;
+	
+	    // 统计与首出
+	    IF #List[#i].Active THEN
+	        #ActiveCount := #ActiveCount + 1;
+	        IF #FirstOutNo = 0 THEN
+	            #FirstOutNo := #i;
+	        END_IF;
+	    END_IF;
+	END_FOR;
+	
+	#AnyActive := #ActiveCount > 0;
+	#Unacked   := FALSE;
+	
+	FOR #i := 1 TO 16 DO
+	    IF #List[#i].Active AND NOT #List[#i].Ack THEN
+	        #Unacked := TRUE;
+	    END_IF;
+	END_FOR;
+
+END_FUNCTION_BLOCK

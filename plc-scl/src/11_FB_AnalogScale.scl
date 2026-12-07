@@ -1,0 +1,55 @@
+FUNCTION_BLOCK "FB_AnalogScale"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT
+      Raw       : Int;                  // 模拟量通道原始值
+      RawMin    : Int  := 0;            // 4mA/0V 对应值
+      RawMax    : Int  := 27648;        // 20mA/10V 对应值
+      EngMin    : Real := 0.0;          // 工程量下限
+      EngMax    : Real := 100.0;        // 工程量上限
+      WireBreak : Bool;                 // 通道诊断位（断线/溢出）
+      Simulate  : Bool;                 // 仿真：强制输出下限
+   END_VAR
+   VAR_OUTPUT
+      EngValue  : Real;
+      Valid     : Bool;
+      Fault     : Bool;
+      FaultCode : Int;
+   END_VAR
+   VAR
+      Span : Real;
+   END_VAR
+
+BEGIN
+	#Fault     := FALSE;
+	#FaultCode := 0;
+	#Valid     := FALSE;
+	#EngValue  := #EngMin;
+	
+	// 仿真优先
+	IF #Simulate THEN
+	    #Valid := TRUE;
+	    RETURN;
+	END_IF;
+	
+	// 断线 / 超量程判断
+	IF #WireBreak OR #Raw >= 32767 OR #Raw <= -32768 THEN
+	    #Fault     := TRUE;
+	    #FaultCode := 1;
+	    RETURN;
+	END_IF;
+	
+	#Span := INT_TO_REAL(#RawMax - #RawMin);
+	
+	// 量程配置错误
+	IF #Span = 0.0 THEN
+	    #Fault     := TRUE;
+	    #FaultCode := 2;
+	    RETURN;
+	END_IF;
+	
+	#EngValue := #EngMin
+	           + (INT_TO_REAL(#Raw - #RawMin) * (#EngMax - #EngMin) / #Span);
+	#Valid    := TRUE;
+
+END_FUNCTION_BLOCK

@@ -1,8 +1,10 @@
 # PLC SCL 程序库（S7-1200 / S7-1500）
 
-面向 TIA Portal 的可复用 SCL 源码，按 **V16** 语法编写，覆盖：电机控制、模拟量处理、Modbus RTU 主站轮询、报警管理。
+面向 TIA Portal 的可复用 SCL 源码，按 **V16** 语法编写，覆盖：电机控制、模拟量处理、Modbus RTU 主站轮询、报警管理；配一个把点表转成变量表的小工具。
 
-全部文件都是**外部源文件（.scl）**，导入博途后右键"从源生成块"即可得到 FB/UDT/OB，不需要手工敲块。
+全部程序文件都是**外部源文件（.scl）**，导入博途后右键"从源生成块"即可得到 FB/UDT/OB，不需要手工敲块。
+
+> 注意：本库按 V16 语法编写，**尚未在博途中实际编译验证**，导入后请先编译一次。
 
 ## 目录结构
 
@@ -11,14 +13,19 @@ plc-scl/
 ├── README.md
 ├── docs/
 │   └── modbus-register-map.md      # 从站寄存器表样例
-└── src/
-    ├── 01_UDT.scl                  # 4 个 PLC 数据类型
-    ├── 10_FB_Motor.scl             # 电机/接触器控制（含反馈监视、故障锁存、运行计时）
-    ├── 11_FB_AnalogScale.scl        # 模拟量线性标定（含断线/超量程判断）
-    ├── 12_FB_ModbusRTU_Poll.scl     # Modbus RTU 主站轮询（MB_COMM_LOAD + MB_MASTER）
-    ├── 13_FB_Alarm.scl              # 16 路报警管理（首出、确认、次数、时间戳）
-    ├── 14_FC_Util.scl               # 位拆分等工具函数
-    └── 30_OB1_Main.scl              # OB1 调用示例
+├── src/
+│   ├── 01_UDT.scl                  # 4 个 PLC 数据类型
+│   ├── 10_FB_Motor.scl             # 电机/接触器控制（含反馈监视、故障锁存、运行计时）
+│   ├── 11_FB_AnalogScale.scl       # 模拟量线性标定（含断线/超量程判断）
+│   ├── 12_FB_ModbusRTU_Poll.scl    # Modbus RTU 主站轮询（MB_COMM_LOAD + MB_MASTER）
+│   ├── 13_FB_Alarm.scl             # 16 路报警管理（首出、确认、次数、时间戳）
+│   ├── 14_FC_Util.scl              # 位拆分等工具函数
+│   └── 30_OB1_Main.scl             # OB1 调用示例
+└── tools/
+    ├── tag_csv_to_tia.py           # 点表 CSV → 博途变量表（xlsx / SIMATIC ML）
+    ├── tags_sample.csv             # 手工地址示例点表
+    ├── tags_auto.csv               # 空地址、自动分配示例
+    └── README.md                   # 工具用法
 ```
 
 ## 导入步骤（TIA Portal V16）
@@ -30,6 +37,8 @@ plc-scl/
 5. 打开生成的 FB，检查一次编译（Ctrl+B），确认无红色报错后再调用。
 
 > 生成后建议把 FB 编号改为项目规范，并在 FB 属性里设置"优化的块访问"。
+
+变量表不用一块块建，用 `tools/tag_csv_to_tia.py` 从点表直接生成，见 `tools/README.md`。
 
 ## 功能块一览
 
@@ -83,3 +92,4 @@ plc-scl/
 - `FB_ModbusRTU_Poll` 的 `MB_DB := #InstMaster` 用的是多实例方式。若编译器提示类型不匹配，改成在 OB1 里用单实例 DB 调用 `MB_COMM_LOAD`，并把 `MB_DB` 指向该 `MB_MASTER` 单实例 DB。
 - RS485 接线：A/B 不可反接，总线两端 120Ω 终端电阻，屏蔽层单端接地；波特率、校验、停止位必须与从站完全一致。
 - `FB_Motor` 的 `RunSeconds` 依赖调用周期，若放在主循环 OB 里会计数偏快，建议放到 1s 循环中断 OB30。
+- `FB_Motor` 的 `Cmd` 直接输出到接触器时，建议再串一个急停常闭触点（硬件回路），不要只靠程序停机。
